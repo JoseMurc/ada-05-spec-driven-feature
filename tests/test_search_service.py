@@ -1,10 +1,11 @@
 """Tests for SearchService search logic and acceptance criteria."""
 
 import dataclasses
+
 from customer_search.messages import NO_RESULTS_MESSAGE
 from customer_search.models import Customer
 from customer_search.repository import CustomerRepository
-from customer_search.search_service import CustomerView, SearchResult, SearchService
+from customer_search.search_service import CustomerView, SearchService
 
 
 class MockRepository(CustomerRepository):
@@ -186,6 +187,63 @@ def test_ac07_no_results_returns_empty_list_and_fixed_message():
     assert res.items == []
     assert res.total == 0
     assert res.message == NO_RESULTS_MESSAGE
+
+
+def test_ac20_domain_filter_restricts_results():
+    customers = [
+        Customer("C-1", "Carlos Gómez", "carlos@example.com"),
+        Customer("C-2", "Carlos Pérez", "carlos@other.org"),
+        Customer("C-3", "Carla Ruiz", "carla@example.com"),
+    ]
+    service = SearchService(repository=MockRepository(customers))
+
+    without_filter = service.search("carl")
+    assert without_filter.status == "OK"
+    assert {c.cliente_id for c in without_filter.items} == {"C-1", "C-2", "C-3"}
+
+    with_filter = service.search("carl", domain="example.com")
+    assert with_filter.status == "OK"
+    assert {c.cliente_id for c in with_filter.items} == {"C-1", "C-3"}
+
+
+def test_ac20_domain_filter_case_and_diacritic_insensitive():
+    customers = [
+        Customer("C-1", "José Núñez", "jose@EXÁMPLE.com"),
+        Customer("C-2", "Ana López", "ana@other.org"),
+    ]
+    service = SearchService(repository=MockRepository(customers))
+
+    res = service.search("o", domain="exAmple.com")
+    assert res.status == "OK"
+    assert [c.cliente_id for c in res.items] == ["C-1"]
+
+
+def test_ac20_domain_filter_omitted_or_blank_keeps_previous_behavior():
+    customers = [
+        Customer("C-1", "Carlos Gómez", "carlos@example.com"),
+        Customer("C-2", "Carlos Pérez", "carlos@other.org"),
+    ]
+    service = SearchService(repository=MockRepository(customers))
+
+    baseline = service.search("carlos")
+    omitted = service.search("carlos", domain=None)
+    blank = service.search("carlos", domain="   ")
+
+    assert baseline.status == omitted.status == blank.status == "OK"
+    assert baseline.items == omitted.items == blank.items
+    assert baseline.total == omitted.total == blank.total
+
+
+def test_ac20_domain_filter_no_results_when_no_match_has_domain():
+    customers = [
+        Customer("C-1", "Carlos Gómez", "carlos@other.org"),
+    ]
+    service = SearchService(repository=MockRepository(customers))
+
+    res = service.search("carlos", domain="example.com")
+    assert res.status == "NO_RESULTS"
+    assert res.items == []
+    assert res.total == 0
 
 
 def test_ac11_user_scope_unrestricted():

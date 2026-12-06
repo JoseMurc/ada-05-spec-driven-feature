@@ -1,10 +1,13 @@
 """Integration tests for customer search CLI."""
 
 from io import StringIO
+from typing import ClassVar
+
 import pytest
+
 from customer_search.cli import format_output, main
 from customer_search.messages import NO_RESULTS_MESSAGE
-from customer_search.search_service import CustomerView, SearchResult, SearchService
+from customer_search.search_service import CustomerView, SearchResult
 
 
 def test_format_output_ok():
@@ -72,7 +75,7 @@ def test_cli_main_no_results(monkeypatch):
 class _SpySession:
     """Test double recording how InteractiveSession is constructed and run."""
 
-    instances = []
+    instances: ClassVar[list] = []
 
     def __init__(self, service=None, **kwargs):
         self.service = service
@@ -89,7 +92,7 @@ class _SpyService:
     def __init__(self):
         self.queries = []
 
-    def search(self, query):
+    def search(self, query, domain=None):
         self.queries.append(query)
         return SearchResult(items=[], total=0, status="NO_RESULTS", message=NO_RESULTS_MESSAGE)
 
@@ -157,6 +160,46 @@ def test_ac14_main_with_explicit_empty_arg_stays_one_shot(spy_session, monkeypat
     assert exit_code == 0
     assert spy_session.instances == []
     assert service.queries == [""]
+
+
+# --- AC-20 / FR-16: optional email-domain filter on the one-shot CLI ---
+
+
+def test_build_parser_domain_defaults_to_none():
+    from customer_search.cli import build_parser
+
+    args = build_parser().parse_args(["carlos"])
+    assert args.domain is None
+
+
+def test_cli_main_with_domain_filter_restricts_results(monkeypatch):
+    captured = StringIO()
+    monkeypatch.setattr("sys.stdout", captured)
+    service = _SpyService()
+
+    exit_code = main(["carlos", "--domain", "example.com"], service=service)
+
+    assert exit_code == 0
+    assert service.queries == ["carlos"]
+
+
+def test_cli_main_with_domain_passed_to_service(monkeypatch):
+    class _RecordingService:
+        def __init__(self):
+            self.calls = []
+
+        def search(self, query, domain=None):
+            self.calls.append((query, domain))
+            return SearchResult(items=[], total=0, status="NO_RESULTS", message=NO_RESULTS_MESSAGE)
+
+    captured = StringIO()
+    monkeypatch.setattr("sys.stdout", captured)
+    service = _RecordingService()
+
+    exit_code = main(["carlos", "--domain", "example.com"], service=service)
+
+    assert exit_code == 0
+    assert service.calls == [("carlos", "example.com")]
 
 
 def test_ac14_main_without_args_runs_real_session_until_eof(monkeypatch):
