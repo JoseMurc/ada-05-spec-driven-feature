@@ -40,8 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None, service: SearchService | None = None) -> int:
     """CLI entry point.
 
-    Without a query argument, starts the interactive session (FR-11, SR-10);
-    with a query argument, runs a one-shot search (FR-15).
+    Without a query argument, starts the interactive session (FR-11, SR-10),
+    using a provided `--domain` as that session's default filter (FR-16,
+    CR-001); with a query argument, runs a one-shot search (FR-15).
 
     Args:
         argv: Command-line arguments. Defaults to sys.argv[1:].
@@ -56,7 +57,7 @@ def main(argv: Sequence[str] | None = None, service: SearchService | None = None
     search_service = service or SearchService()
 
     if args.query is None:
-        InteractiveSession(service=search_service).run()
+        InteractiveSession(service=search_service, default_domain=args.domain).run()
         return 0
 
     result = search_service.search(args.query, domain=args.domain)

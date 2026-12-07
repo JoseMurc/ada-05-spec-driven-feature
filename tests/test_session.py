@@ -38,15 +38,17 @@ class SpyRepository(MockRepository):
 
 
 class SpySearchService(SearchService):
-    """SearchService that records every query it receives."""
+    """SearchService that records every query (and domain) it receives."""
 
     def __init__(self, repository: SpyRepository) -> None:
         super().__init__(repository=repository)
         self.queries: list[str] = []
+        self.calls: list[tuple[str, str | None]] = []
 
-    def search(self, query: str):
+    def search(self, query: str, domain: str | None = None):
         self.queries.append(query)
-        return super().search(query)
+        self.calls.append((query, domain))
+        return super().search(query, domain=domain)
 
 
 def scripted_input(lines: Iterable[str]) -> Callable[[str], str]:
@@ -336,3 +338,107 @@ def test_default_session_uses_real_builtin_input(monkeypatch, capsys):
     stdout = capsys.readouterr().out
     assert WELCOME_BANNER in stdout
     assert "Total de coincidencias:" in stdout
+
+
+# --- CR-001 / FR-16: inline per-search domain filter in interactive session ---
+
+
+def test_cr001_inline_domain_suffix_splits_term_and_domain(spy_service):
+    """A line ending in ' --domain <value>' calls search() with term/domain split out."""
+    session = InteractiveSession(
+        service=spy_service,
+        input_fn=scripted_input(["ana --domain empresa.com", ":salir"]),
+        output_fn=lambda _: None,
+    )
+
+    session.run()
+
+    assert spy_service.calls == [("ana", "empresa.com")]
+
+
+def test_cr001_line_without_suffix_uses_session_default_domain(spy_service):
+    """A line without an inline suffix falls back to the session's default domain."""
+    session = InteractiveSession(
+        service=spy_service,
+        input_fn=scripted_input(["carlos", ":salir"]),
+        output_fn=lambda _: None,
+        default_domain="empresa.com",
+    )
+
+    session.run()
+
+    assert spy_service.calls == [("carlos", "empresa.com")]
+
+
+def test_cr001_line_without_suffix_and_no_default_uses_domain_none(spy_service):
+    """A line without a suffix and no session default calls search with domain=None."""
+    session = InteractiveSession(
+        service=spy_service,
+        input_fn=scripted_input(["carlos", ":salir"]),
+        output_fn=lambda _: None,
+    )
+
+    session.run()
+
+    assert spy_service.calls == [("carlos", None)]
+
+
+def test_cr001_inline_suffix_overrides_default_for_that_line_only(spy_service):
+    """An inline suffix overrides the session default for its line only; later lines keep the default."""
+    session = InteractiveSession(
+        service=spy_service,
+        input_fn=scripted_input(
+            ["ana --domain otra.com", "carlos", ":salir"]
+        ),
+        output_fn=lambda _: None,
+        default_domain="empresa.com",
+    )
+
+    session.run()
+
+    assert spy_service.calls == [
+        ("ana", "otra.com"),
+        ("carlos", "empresa.com"),
+    ]
+
+
+def test_cr001_blank_inline_domain_is_treated_as_no_filter(spy_service):
+    """An inline '--domain' with no (or blank) value is 'no filter applied' (VR-05, A-13)."""
+    session = InteractiveSession(
+        service=spy_service,
+        input_fn=scripted_input(["carlos --domain", ":salir"]),
+        output_fn=lambda _: None,
+        default_domain="empresa.com",
+    )
+
+    session.run()
+
+    assert spy_service.calls == [("carlos", "")]
+
+
+def test_cr001_inline_domain_filters_results(mock_service):
+    """End-to-end: a matching inline domain restricts results like one-shot mode (SR-15)."""
+    outputs: list[str] = []
+    session = InteractiveSession(
+        service=mock_service,
+        input_fn=scripted_input(["ana --domain example.com", ":salir"]),
+        output_fn=outputs.append,
+    )
+
+    session.run()
+
+    assert "[C-2] Ana Martínez" in outputs[1]
+
+
+def test_cr001_inline_domain_mismatch_yields_no_results(mock_service):
+    """End-to-end: a non-matching inline domain excludes an otherwise-matching customer."""
+    outputs: list[str] = []
+    session = InteractiveSession(
+        service=mock_service,
+        input_fn=scripted_input(["ana --domain domain.com", ":salir"]),
+        output_fn=outputs.append,
+    )
+
+    session.run()
+
+    assert outputs[1] == NO_RESULTS_MESSAGE
