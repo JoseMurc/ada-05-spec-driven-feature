@@ -67,7 +67,13 @@ python -m customer_search.cli "   "
 
 # 6. Búsqueda sin coincidencias (devuelve estado NO_RESULTS con mensaje fijo)
 python -m customer_search.cli "termino_inexistente"
+
+# 7. Filtro opcional por dominio de email (FR-16): solo se devuelven clientes
+#    cuyo email normalizado termina en el dominio indicado
+python -m customer_search.cli "carlos" --domain empresa.es
 ```
+
+El flag `--domain` es opcional y queda sin efecto si se omite o se pasa en blanco (A-13).
 
 ### 3.2 Modo interactivo (sin argumentos)
 
@@ -92,6 +98,7 @@ Buscar cliente: :salir
 - Cada término se procesa con las mismas reglas que el modo de un solo disparo (FR-01 a FR-10).
 - Una consulta vacía (`EMPTY_QUERY`) o sin coincidencias (`NO_RESULTS`) muestra su mensaje y la sesión sigue activa.
 - La sesión termina con `:salir` o `:exit` (insensibles a mayúsculas/minúsculas y a espacios en los extremos), con Ctrl+C, o con fin de archivo (Ctrl+D en Linux/macOS, Ctrl+Z + Enter en Windows). Cualquier otro texto, aunque contenga "salir" o "exit", se busca como término normal (A-12).
+- Si la CLI se inicia con `--domain <valor>`, ese dominio se usa como filtro por defecto (FR-16) en todas las búsquedas de la sesión. Además, cualquier línea puede agregar el sufijo ` --domain <valor>` al final del término para aplicar un filtro distinto solo a esa búsqueda (por ejemplo, `carlos --domain empresa.es`), sobrescribiendo el valor por defecto únicamente para esa línea (CR-001, A-13). **Limitación conocida:** si el término de búsqueda contiene literalmente el texto `--domain` precedido de un espacio, esa parte del texto se interpretará como el inicio del filtro de dominio y no como parte del término buscado; no existe un mecanismo de escape o comillas para evitarlo.
 
 ---
 

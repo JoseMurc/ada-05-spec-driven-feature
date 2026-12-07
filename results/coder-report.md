@@ -96,6 +96,43 @@ PASS — 81/81 tests pass, lint clean, repo contract check clean.
   task did not touch either file further, per the instruction not to modify them to make
   code fit.
 
+## Fix Cycle (human-review-decisions.md, CR-001)
+
+Addressed the ACCEPTED findings from `results/human-review-decisions.md`. All four are
+documentation/requirements-text fixes; none change requirements semantics, weaken tests,
+or expand scope.
+
+- **RF-01** (SHOULD FIX) — `REQUIREMENTS.md`: removed the duplicated FR-11 text (kept the
+  version ending in "... and outputs the results") and the duplicated `## Assumptions`
+  headline that had been appended to the C-08 line.
+- **RF-02** (OPTIONAL) — `ARCHITECTURE.md`: updated the "Interactive mode" data-flow step 6
+  to describe the inline `--domain <value>` suffix and the `default_domain` fallback
+  (CR-001, FR-16, SR-15, A-13); added `default_domain` to the `InteractiveSession.__init__`
+  signature in the Interfaces section.
+- **RF-03** (OPTIONAL) — `docs/Traceability.md`: replaced the generic "(dominio)" note in
+  the FR-16 row with the four actual test names from `tests/test_search_service.py`
+  (`test_ac20_domain_filter_restricts_results`,
+  `test_ac20_domain_filter_case_and_diacritic_insensitive`,
+  `test_ac20_domain_filter_omitted_or_blank_keeps_previous_behavior`,
+  `test_ac20_domain_filter_no_results_when_no_match_has_domain`), matching the format used
+  for the other test files in that row.
+- **RF-04** (OPTIONAL) — `README.md`: added a one-shot `--domain` usage example, a note
+  that the flag is optional and has no effect when omitted/blank (A-13), and documentation
+  of the interactive-mode inline `--domain` suffix and its startup default, including the
+  known parsing limitation that a search term literally containing `" --domain"` is
+  misread as the filter suffix.
+
+No test changes were needed: these are documentation/requirements-text corrections with no
+behavioral change. Re-ran the full verification suite after the edits.
+
+### Commands Executed
+- `./scripts/verify_repo.sh` (runs `pytest -v`, `ruff check .`, `scripts/check_repo_contract.py`) →
+  81 passed, lint clean, `VERIFY_REPO: PASS`.
+
+### Fix Cycle Result
+PASS — 81/81 tests pass, lint clean, repo contract check clean. Not self-approved; awaiting
+the next human review step per `results/human-review-decisions.md`'s Human Gate.
+
 ## Self-Check
 
 [x] Scope respected
