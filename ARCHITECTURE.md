@@ -47,7 +47,7 @@ flowchart LR
 3. `InteractiveSession` displays a welcome banner with explicit instructions on how to exit (`:salir`, `:exit`).
 4. `InteractiveSession` enters a loop, requesting a query via the prompt `"Buscar cliente: "`.
 5. If the input is an exit command (`:salir` or `:exit`, A-12) or a terminal signal occurs (`KeyboardInterrupt`, `EOFError`), the session terminates cleanly without querying the `SearchService`.
-6. If the input is a search term, it delegates the request to `SearchService.search(query)`, prints the formatted result, and repeats the loop (remaining active even in the event of `EMPTY_QUERY` or `NO_RESULTS`).
+6. If the input is a search term, `InteractiveSession` splits off an optional inline `--domain <value>` suffix (CR-001, FR-16, SR-15): when present, that value is used as the domain filter for this line only; otherwise the session falls back to `default_domain`, the value the CLI was started with via `--domain` (A-13). It then delegates the request to `SearchService.search(query, domain=domain)`, prints the formatted result, and repeats the loop (remaining active even in the event of `EMPTY_QUERY` or `NO_RESULTS`).
  
 ## Interfaces 
 ```python
@@ -76,6 +76,7 @@ class InteractiveSession:
         service: SearchService,
         input_fn: Callable[[str], str] | None = None,   # None → builtins.input
         output_fn: Callable[[str], None] | None = None, # None → builtins.print
+        default_domain: str | None = None,              # fallback domain filter (FR-16, CR-001)
     ) -> None: ...
     def run(self) -> None: ...
     def handle_input(self, raw_input: str) -> bool: ...

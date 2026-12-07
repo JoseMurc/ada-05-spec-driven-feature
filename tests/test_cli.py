@@ -79,6 +79,7 @@ class _SpySession:
 
     def __init__(self, service=None, **kwargs):
         self.service = service
+        self.kwargs = kwargs
         self.ran = False
         _SpySession.instances.append(self)
 
@@ -213,3 +214,29 @@ def test_ac14_main_without_args_runs_real_session_until_eof(monkeypatch):
 
     assert exit_code == 0
     assert "Bienvenido a buscador de clientes" in captured.getvalue()
+
+
+# --- CR-001 / FR-16: --domain at startup becomes the interactive session default ---
+
+
+def test_cr001_main_without_query_passes_domain_as_session_default(spy_session):
+    """main() without a query but with --domain constructs InteractiveSession with that default."""
+    service = _SpyService()
+
+    exit_code = main(["--domain", "empresa.com"], service=service)
+
+    assert exit_code == 0
+    assert len(spy_session.instances) == 1
+    session = spy_session.instances[0]
+    assert session.kwargs.get("default_domain") == "empresa.com"
+
+
+def test_cr001_main_without_query_or_domain_defaults_session_domain_to_none(spy_session):
+    """main() without a query or --domain starts the session with no default domain (regression)."""
+    service = _SpyService()
+
+    exit_code = main([], service=service)
+
+    assert exit_code == 0
+    session = spy_session.instances[0]
+    assert session.kwargs.get("default_domain") is None
