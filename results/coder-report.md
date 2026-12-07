@@ -2,7 +2,7 @@
 
 ## Change
 Change ID: CR-001
-Branch: (not created — working tree changes only, uncommitted)
+Branch: ada09/cr-001
 Base commit: 3e6c6ea (merge of PR #5, ada08-baseline)
 
 ## Requirements Covered
